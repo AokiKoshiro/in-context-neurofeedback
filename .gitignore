@@ -1,0 +1,21 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+*DS_Store
+
+# Virtual environments
+.venv
+
+data/
+checkpoints/
+wandb/
+outputs/
+results/
+multirun/
+
+config/preliminary.yaml
+run*.sh*

@@ -1,0 +1,30 @@
+name: "sst"
+dir: "${dir.data}/sst"
+label_names:
+  label_0: "negative"
+  label_1: "positive"
+label_prompt_template: "Is the above sentence negative or positive? Please output ONLY \"negative\" or \"positive\"."
+train_label_0:
+  format: "txt"
+  path: "${dataset.dir}/negative.txt"
+  sentence_column: ""
+  selection: "all"
+  label_column: ""
+  label_value: -1
+train_label_1:
+  format: "txt"
+  path: "${dataset.dir}/positive.txt"
+  sentence_column: ""
+  selection: "all"
+  label_column: ""
+  label_value: -1
+test:
+  format: "txt"
+  path: "${dataset.dir}/neutral.txt"
+  sentence_column: ""
+  selection: "all"
+  label_column: ""
+  label_value: -1
+preprocess:
+  neg_threshold: 0.4
+  pos_threshold: 0.6

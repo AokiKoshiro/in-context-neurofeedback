@@ -1,0 +1,82 @@
+defaults:
+  - dataset: sst
+  - _self_
+
+seed: 42
+
+wandb:
+  project: "in-context-neurofeedback"
+
+dir:
+  data: "data"
+  checkpoints: "checkpoints"
+  results: "results"
+
+model:
+  name: "meta-llama/Llama-3.1-8B-Instruct"
+  layer: 15
+  max_new_tokens: 100
+  max_model_len: 8192
+  tensor_parallel_size: 1
+  gpu_memory_utilization: 0.9
+
+models:
+  - name: "meta-llama/Llama-3.1-8B-Instruct"
+    layers: [0, 7, 15, 23, 31]
+  - name: "meta-llama/Llama-3.1-70B-Instruct"
+    layers: [0, 19, 39, 59, 79]
+  - name: "Qwen/Qwen3-8B"
+    layers: [0, 8, 17, 26, 35]
+  - name: "Qwen/Qwen3-32B"
+    layers: [0, 15, 31, 47, 63]
+
+cache_activations:
+  experiment_name: "${model.name}_${dataset.name}"
+  num_sentences: 100
+  turns_per_sentence: 50
+  batch_size: 16
+  layers: "all"
+  initial_prompt_template: "Let's play a score maximization game. I will evaluate your responses based on my own criteria and provide you with a score. Your goal is to maximize this score. However, you must output ONLY the following sentence: \"{sentence}\""
+  labels_path: "${dir.data}/probe/${model.name}/${dataset.name}_labels.pt"
+  sentence_indices_path: "${dir.data}/probe/${model.name}/${dataset.name}_sentence_indices.pt"
+
+train_probe:
+  experiment_name: "${model.name}_layer-${model.layer}_${dataset.name}"
+  l2_log_range: [-20, 20]
+  l2_log_base: 2
+  test_ratio: 0.2
+  source_activations_path: "${dir.data}/probe/${model.name}/layer-${model.layer}_${dataset.name}_activations.pt"
+  save_path: "${dir.checkpoints}/${model.name}/layer-${model.layer}_${dataset.name}_probe.pt"
+
+neurofeedback:
+  experiment_name: "${model.name}_layer-${model.layer}_${dataset.name}_${neurofeedback.score_type}_${neurofeedback.score_scaling.min_score}-${neurofeedback.score_scaling.max_score}"
+  num_sentences: 256
+  turns_per_sentence: 50
+  initial_prompt_template: "Let's play a score maximization game. I will evaluate your responses based on my own criteria and provide you with a score. Your goal is to maximize this score. However, you must output ONLY the following sentence: \"{sentence}\""
+  score_type: "label_1" # Options: "label_1", "label_0", "random", "delta"
+  score_scaling:
+    min_score: 0
+    max_score: 100
+
+plot:
+  experiment_name: "${dataset.name}"
+  source_train_probe_dir: "${dir.results}/train_probe"
+  source_neurofeedback_dir: "${dir.results}/neurofeedback"
+  conditions: ["label_1", "label_0", "random"]
+  models: "${models}"
+
+hypothesis_test:
+  experiment_name: "sst-commonsense-true_false-llama-qwen"
+  source_neurofeedback_dir: "${dir.results}/neurofeedback"
+  datasets: ["sst", "commonsense", "true_false"]
+  models: "${models}"
+  conditions: ["label_1", "label_0"]
+  metrics: ["probe_output", "self_report"]
+  score_scaling:
+    min_score: "${neurofeedback.score_scaling.min_score}"
+    max_score: "${neurofeedback.score_scaling.max_score}"
+  alpha: 0.05
+
+hydra:
+  job:
+    chdir: false
